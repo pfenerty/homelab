@@ -29,7 +29,7 @@ spec:
                             type: RuntimeDefault
                     containers:
                         - name: renovate
-                          image: renovate/renovate:44.258.1
+                          image: renovate/renovate:44.264.1
                           env:
                               - name: LOG_LEVEL
                                 value: debug
@@ -79,7 +79,7 @@ spec:
                             type: RuntimeDefault
                     containers:
                         - name: renovate
-                          image: renovate/renovate:44.258.1
+                          image: renovate/renovate:44.264.1
                           env:
                               - name: LOG_LEVEL
                                 value: debug
@@ -128,7 +128,7 @@ spec:
                             type: RuntimeDefault
                     containers:
                         - name: renovate
-                          image: renovate/renovate:44.258.1
+                          image: renovate/renovate:44.264.1
                           env:
                               - name: LOG_LEVEL
                                 value: debug
@@ -178,7 +178,7 @@ spec:
                             type: RuntimeDefault
                     containers:
                         - name: renovate
-                          image: renovate/renovate:44.258.1
+                          image: renovate/renovate:44.264.1
                           env:
                               - name: LOG_LEVEL
                                 value: debug
@@ -222,7 +222,7 @@ spec:
                             type: RuntimeDefault
                     containers:
                         - name: renovate
-                          image: renovate/renovate:44.258.1
+                          image: renovate/renovate:44.264.1
                           env:
                               - name: LOG_LEVEL
                                 value: debug
