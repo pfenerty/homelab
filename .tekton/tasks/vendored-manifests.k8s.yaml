@@ -19,7 +19,7 @@ spec:
           - ALL
     workingDir: $(workspaces.workspace.path)
   steps:
-    - image: alpine/k8s:1.37.2
+    - image: alpine/k8s:1.37.3
       name: check-versions
       script: |-
         #!/bin/sh
