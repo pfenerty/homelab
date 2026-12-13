@@ -32,3 +32,4 @@ resources:
   - trek.kustomization.yaml
   - tsidp.kustomization.yaml
   - headlamp.kustomization.yaml
+  - teleport-agent.kustomization.yaml

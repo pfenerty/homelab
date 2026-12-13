@@ -1,0 +1,53 @@
+# Default-deny ingress for teleport-agent: the agent takes no inbound
+# connections (it dials out to the proxy), only probes and metrics scrapes.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    name: baseline-ingress
+    namespace: teleport-agent
+spec:
+    endpointSelector: {}
+    ingress:
+        - fromEndpoints:
+              - {}
+              - matchLabels:
+                    k8s:io.kubernetes.pod.namespace: monitoring
+        - fromEntities:
+              - host
+              - remote-node
+              - kube-apiserver
+---
+# The agent holds impersonation rights on the apiserver, so it talks only to
+# DNS, the apiserver and the Teleport proxy (teleport.pfenerty.dev on Google
+# Cloud: the internet on 443, minus the LAN).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+    name: egress
+    namespace: teleport-agent
+spec:
+    endpointSelector: {}
+    egress:
+        - toEndpoints:
+              - matchLabels:
+                    k8s:io.kubernetes.pod.namespace: kube-system
+                    k8s-app: kube-dns
+          toPorts:
+              - ports:
+                    - port: "53"
+                      protocol: ANY
+        - toEntities:
+              - kube-apiserver
+        # `world` would also match the LAN, since Cilium only knows cluster IPs.
+        - toCIDRSet:
+              - cidr: 0.0.0.0/0
+                except:
+                    - 10.0.0.0/8
+                    - 100.64.0.0/10
+                    - 169.254.0.0/16
+                    - 172.16.0.0/12
+                    - 192.168.0.0/16
+          toPorts:
+              - ports:
+                    - port: "443"
+                      protocol: TCP

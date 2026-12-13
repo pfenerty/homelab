@@ -357,6 +357,16 @@
       "automerge": false
     },
     {
+      "description": "The Teleport agent may never be newer than the Teleport auth service, which cloudlab-iac pins (modules/gcp/teleport, teleport_version). Upgrade the server first.",
+      "matchDepNames": [
+        "teleport-kube-agent"
+      ],
+      "automerge": false,
+      "prBodyNotes": [
+        "Merge only after the Teleport server (cloudlab-iac `teleport_version`) is at or above this version."
+      ]
+    },
+    {
       "description": "Under 0.x a minor bump is allowed to break things (synology-csi, local-path-provisioner), so those stay manual.",
       "matchCurrentVersion": "/^v?0\\./",
       "matchUpdateTypes": [

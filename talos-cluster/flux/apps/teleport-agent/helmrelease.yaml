@@ -1,0 +1,67 @@
+# Teleport's Kubernetes agent: publishes this cluster's API to the Teleport
+# cluster on Google Cloud (cloudlab-iac, modules/gcp/teleport) as kube cluster
+# "homelab". It dials out to the proxy over 443, so nothing here is reachable
+# from outside. People and coding agents reach the API through Teleport with
+# short-lived certificates; the agent impersonates the groups their Teleport
+# role names (kubernetes_groups), so what they can do is plain RBAC here
+# (ci-debug-rbac.yaml).
+#
+# Join: Teleport's kubernetes join method, type static_jwks. The chart mounts a
+# projected service account token with the Teleport cluster's name as audience
+# (enabled by teleportClusterName), and the auth service checks its signature
+# against this cluster's service account JWKS, pasted into the join token
+# (cloudlab-iac, lab-9mb). homelab has no public OIDC issuer, so this is the
+# keyless option. Nothing secret lives here: the chart's Secret only holds the
+# token's name. The token admits only teleport-agent:teleport-kube-agent.
+#
+# Get the JWKS for the token: kubectl get --raw /openid/v1/jwks
+# It changes only if the cluster's service account signing key is rotated.
+#
+# Until the token exists on the Teleport side, the agent can't join, its
+# readiness probe fails and the install retries (install.remediation below).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: teleport-kube-agent
+  namespace: flux-system
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: teleport-kube-agent
+      # Never ahead of the Teleport auth service (cloudlab-iac
+      # modules/gcp/teleport, teleport_version). Upgrade the server first.
+      version: 18.11.15
+      sourceRef:
+        kind: HelmRepository
+        name: teleport
+  # The release name is also the service account the join token allows.
+  releaseName: teleport-kube-agent
+  targetNamespace: teleport-agent
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: 3
+      strategy: rollback
+  values:
+    roles: kube
+    proxyAddr: teleport.pfenerty.dev:443
+    teleportClusterName: teleport.pfenerty.dev
+    kubeClusterName: homelab
+    joinParams:
+      method: kubernetes
+      tokenName: homelab-kube-agent
+    # Teleport roles select clusters by these labels (kubernetes_labels).
+    labels:
+      cluster: homelab
+    # Keep the Pis' memory for the control plane.
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 512Mi

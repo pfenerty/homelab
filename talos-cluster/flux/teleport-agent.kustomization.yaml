@@ -1,0 +1,19 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: teleport-agent
+  namespace: flux-system
+spec:
+  # ci-debug binds into the CI namespaces, which these create.
+  dependsOn:
+    - name: tekton
+    - name: pipelines-as-code
+    - name: ocidex-ci
+  interval: 10m0s
+  path: ./talos-cluster/flux/apps/teleport-agent
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  # No HelmRelease health check: the agent stays unready until its join token
+  # exists on the Teleport side, and that shouldn't hold up the RBAC.
