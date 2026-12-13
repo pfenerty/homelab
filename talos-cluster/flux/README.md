@@ -30,7 +30,7 @@ Arrows point from a dependency to the components that depend on it.
 
 ```
 cilium ─┬─► tekton ─┬─► pipelines-as-code ─┬─► homelab-ci
-        │           │   (also tailscale)   ├─► ocidex-ci
+        │           │   (also tailscale)   ├─► ocidex-ci ──► teleport-agent (also tekton, pipelines-as-code)
         │           │                      ├─► tektonic-ci
         │           │                      └─► apko-cicd-ci ──► apko-cicd-update
         │           └─► tekton-chains
@@ -82,6 +82,7 @@ no dependencies: gateway-api, cnpg, keda, local-path-provisioner, synology-csi, 
 | `tektonic-ci` | `apps/tektonic-ci/` | PAC `Repository` and cache PVCs for the tektonic packages |
 | `apko-cicd-ci` | `apps/apko-cicd/` | PAC `Repository`, ghcr credentials for apko-cicd |
 | `apko-cicd-update` | `ci/update` in the `apko-cicd` GitRepository | Scheduled package-update pipeline sourced from the apko-cicd repo |
+| `teleport-agent` | `apps/teleport-agent/` | Teleport Kubernetes agent: publishes the API to the Teleport cluster on GCP as `homelab` (outbound only), plus the read-only `ci-debug` RBAC coding agents get through it |
 | `renovate` | `apps/renovate/` | Self-hosted Renovate CronJobs |
 
 The vendored manifests (`tekton/`, `tekton-chains/`, `pipelines-as-code/`) are refreshed with each directory's `update-manifests.sh`. Renovate bumps the version pinned in those scripts.
