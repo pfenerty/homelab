@@ -1,0 +1,206 @@
+# homelab-operator: what the coding agents' homelab identity gets through
+# Teleport (cloudlab-iac agent_identities: homelab = ["teleport:homelab-operator"]).
+# Operate the cluster, don't author it: real changes land as PRs to this repo,
+# which Flux applies. With this group an agent can read nearly everything
+# (not Secrets), ask Flux to reconcile, restart and scale workloads, and delete
+# pods and jobs so their controllers replace them.
+#
+# RBAC alone can't say which fields a patch may change, and here that matters:
+# patching a Kustomization (spec.patches, spec.path) has kustomize-controller
+# apply whatever it says as cluster-admin, and patching a Deployment's pod
+# template can mount any Secret in its namespace. So the patch verbs below are
+# paired with a ValidatingAdmissionPolicy (homelab-operator-limits) that lets
+# this group change only the reconcile annotations on Flux objects and the
+# restartedAt annotation on pod templates.
+#
+# Deliberately absent: Secrets, exec/attach/port-forward, creating anything,
+# RBAC, Flux suspend/resume (it stops GitOps), and every write in kube-system,
+# flux-system (except the reconcile annotation) and teleport-agent.
+
+# Read: the built-in view role. Flux and Tekton aggregate into it, and it
+# leaves Secrets out by design.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-operator-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: teleport:homelab-operator
+---
+# view is namespaced only; these are the cluster-scoped objects worth reading.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: homelab-operator-cluster-read
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "namespaces", "persistentvolumes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses", "volumeattachments", "csidrivers", "csinodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes", "pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-operator-cluster-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: homelab-operator-cluster-read
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: teleport:homelab-operator
+---
+# Operate. Every patch here is narrowed by homelab-operator-limits below.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: homelab-operator
+rules:
+  # flux reconcile: annotates the object (and its source, with --with-source).
+  - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+    resources: ["kustomizations"]
+    verbs: ["patch"]
+  - apiGroups: ["helm.toolkit.fluxcd.io"]
+    resources: ["helmreleases"]
+    verbs: ["patch"]
+  - apiGroups: ["source.toolkit.fluxcd.io"]
+    resources: ["gitrepositories", "ocirepositories", "helmrepositories", "helmcharts"]
+    verbs: ["patch"]
+  # kubectl rollout restart: a restartedAt annotation on the pod template.
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "daemonsets"]
+    verbs: ["patch"]
+  # kubectl scale: the scale subresource carries only the replica count.
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale", "statefulsets/scale"]
+    verbs: ["get", "patch", "update"]
+  # Let the controller replace a stuck pod or job. CNPG instance pods are
+  # refused below (their operator must drive those).
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: homelab-operator
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: teleport:homelab-operator
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: homelab-operator-limits
+spec:
+  # If the policy can't be evaluated, refuse: it's what keeps patch from
+  # meaning cluster-admin.
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["kustomize.toolkit.fluxcd.io"]
+        apiVersions: ["*"]
+        resources: ["kustomizations"]
+        operations: ["UPDATE"]
+      - apiGroups: ["helm.toolkit.fluxcd.io"]
+        apiVersions: ["*"]
+        resources: ["helmreleases"]
+        operations: ["UPDATE"]
+      - apiGroups: ["source.toolkit.fluxcd.io"]
+        apiVersions: ["*"]
+        resources: ["gitrepositories", "ocirepositories", "helmrepositories", "helmcharts"]
+        operations: ["UPDATE"]
+      - apiGroups: ["apps"]
+        apiVersions: ["*"]
+        resources: ["deployments", "statefulsets", "daemonsets", "deployments/scale", "statefulsets/scale"]
+        operations: ["UPDATE"]
+      - apiGroups: [""]
+        apiVersions: ["*"]
+        resources: ["pods"]
+        operations: ["DELETE"]
+      - apiGroups: ["batch"]
+        apiVersions: ["*"]
+        resources: ["jobs"]
+        operations: ["DELETE"]
+  matchConditions:
+    - name: homelab-operator
+      expression: request.userInfo.groups.exists(g, g == 'teleport:homelab-operator')
+  variables:
+    - name: isFlux
+      expression: request.resource.group.endsWith('.toolkit.fluxcd.io')
+    - name: isWorkload
+      expression: request.resource.group == 'apps' && request.subResource == ''
+    # The annotations flux reconcile sets; nothing else on a Flux object may change.
+    - name: allowedAnnotations
+      expression: >-
+        ['reconcile.fluxcd.io/requestedAt', 'reconcile.fluxcd.io/forceAt', 'reconcile.fluxcd.io/resetAt']
+  validations:
+    - expression: >-
+        !(request.namespace in ['kube-system', 'teleport-agent'])
+        && (request.namespace != 'flux-system' || variables.isFlux)
+      messageExpression: >-
+        'homelab-operator may not change anything in ' + request.namespace
+    # Flux objects: only reconcile requests. spec (including suspend) and
+    # labels stay as Git has them.
+    - expression: >-
+        !variables.isFlux || (
+          object.spec == oldObject.spec
+          && object.metadata.?labels.orValue({}) == oldObject.metadata.?labels.orValue({})
+          && object.metadata.?annotations.orValue({}).all(k, k in variables.allowedAnnotations
+               || (k in oldObject.metadata.?annotations.orValue({})
+                   && object.metadata.annotations[k] == oldObject.metadata.annotations[k]))
+          && oldObject.metadata.?annotations.orValue({}).all(k, k in variables.allowedAnnotations
+               || k in object.metadata.?annotations.orValue({}))
+        )
+      message: homelab-operator may only request a Flux reconcile (reconcile.fluxcd.io annotations); change the spec through a PR
+    # Workloads: rollout restart and replica count only. The pod template's
+    # spec and labels stay put (labels pick NetworkPolicies and Services), and
+    # so do a StatefulSet's volume claim templates.
+    - expression: >-
+        !variables.isWorkload || (
+          object.spec.template.spec == oldObject.spec.template.spec
+          && object.spec.template.metadata.?labels.orValue({}) == oldObject.spec.template.metadata.?labels.orValue({})
+          && object.spec.template.metadata.?annotations.orValue({}).all(k, k == 'kubectl.kubernetes.io/restartedAt'
+               || (k in oldObject.spec.template.metadata.?annotations.orValue({})
+                   && object.spec.template.metadata.annotations[k] == oldObject.spec.template.metadata.annotations[k]))
+          && oldObject.spec.template.metadata.?annotations.orValue({}).all(k, k == 'kubectl.kubernetes.io/restartedAt'
+               || k in object.spec.template.metadata.?annotations.orValue({}))
+          && (request.resource.resource != 'statefulsets'
+              || object.spec.?volumeClaimTemplates.orValue([]) == oldObject.spec.?volumeClaimTemplates.orValue([]))
+          && object.spec.selector == oldObject.spec.selector
+        )
+      message: homelab-operator may only restart or scale a workload (kubectl rollout restart / scale); change the pod template through a PR
+    - expression: >-
+        request.resource.resource != 'pods'
+        || !('cnpg.io/cluster' in oldObject.metadata.?labels.orValue({}))
+      message: homelab-operator may not delete CloudNativePG instance pods; the CNPG operator must drive those
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: homelab-operator-limits
+spec:
+  policyName: homelab-operator-limits
+  validationActions: ["Deny"]

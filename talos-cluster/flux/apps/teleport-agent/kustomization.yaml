@@ -5,4 +5,5 @@ resources:
   - helmrepository.yaml
   - helmrelease.yaml
   - ci-debug-rbac.yaml
+  - homelab-operator-rbac.yaml
   - network-policy.yaml

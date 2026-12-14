@@ -82,7 +82,7 @@ no dependencies: gateway-api, cnpg, keda, local-path-provisioner, synology-csi, 
 | `tektonic-ci` | `apps/tektonic-ci/` | PAC `Repository` and cache PVCs for the tektonic packages |
 | `apko-cicd-ci` | `apps/apko-cicd/` | PAC `Repository`, ghcr credentials for apko-cicd |
 | `apko-cicd-update` | `ci/update` in the `apko-cicd` GitRepository | Scheduled package-update pipeline sourced from the apko-cicd repo |
-| `teleport-agent` | `apps/teleport-agent/` | Teleport Kubernetes agent: publishes the API to the Teleport cluster on GCP as `homelab` (outbound only), plus the read-only `ci-debug` RBAC coding agents get through it |
+| `teleport-agent` | `apps/teleport-agent/` | Teleport Kubernetes agent: publishes the API to the Teleport cluster on GCP as `homelab` (outbound only), plus the RBAC coding agents get through it: read-only `ci-debug` for CI, and `homelab-operator` (read everything but Secrets, Flux reconcile, rollout restart/scale, delete pods and jobs), held to those changes by the `homelab-operator-limits` admission policy |
 | `renovate` | `apps/renovate/` | Self-hosted Renovate CronJobs |
 
 The vendored manifests (`tekton/`, `tekton-chains/`, `pipelines-as-code/`) are refreshed with each directory's `update-manifests.sh`. Renovate bumps the version pinned in those scripts.
