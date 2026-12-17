@@ -9,7 +9,7 @@
 # Usage: ./update-manifests.sh
 set -eu
 
-CHAINS_VERSION=v0.30.2
+CHAINS_VERSION=v0.30.3
 
 cd "$(dirname "$0")"
 
