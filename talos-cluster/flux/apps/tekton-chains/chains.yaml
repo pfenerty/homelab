@@ -60,8 +60,8 @@ metadata:
     app.kubernetes.io/component: controller
     app.kubernetes.io/instance: default
     app.kubernetes.io/part-of: tekton-chains
-    pipeline.tekton.dev/release: "v0.30.3"
-    version: "v0.30.3"
+    pipeline.tekton.dev/release: "v0.30.4"
+    version: "v0.30.4"
 spec:
   replicas: 1
   selector:
@@ -81,8 +81,8 @@ spec:
         app.kubernetes.io/instance: default
         app.kubernetes.io/part-of: tekton-chains
         # # tekton.dev/release value replaced with inputs.params.versionTag in pipeline/tekton/publish.yaml
-        pipeline.tekton.dev/release: "v0.30.3"
-        version: "v0.30.3"
+        pipeline.tekton.dev/release: "v0.30.4"
+        version: "v0.30.4"
     spec:
       affinity:
         nodeAffinity:
@@ -107,7 +107,7 @@ spec:
       serviceAccountName: tekton-chains-controller
       containers:
         - name: tekton-chains-controller
-          image: ghcr.io/tektoncd/chains/github.com/tektoncd/chains/cmd/controller:v0.30.3@sha256:4d0656b3ec4e3e26b561a7ef06e7aff25fd3d6615146ccc4cd687f74b12704ca
+          image: ghcr.io/tektoncd/chains/github.com/tektoncd/chains/cmd/controller:v0.30.4@sha256:7500bc93cfdf66aaf7206546b3f859a55ff95a9813513f5036d25d03161b49b9
           volumeMounts:
             - name: signing-secrets
               mountPath: /etc/signing-secrets
@@ -371,7 +371,7 @@ data:
   # this ConfigMap such that even if we don't have access to
   # other resources in the namespace, we can still access
   # this ConfigMap.
-  version: "v0.30.3"
+  version: "v0.30.4"
 
 ---
 # Copyright 2023 Tekton Authors LLC
