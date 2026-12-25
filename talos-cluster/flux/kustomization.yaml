@@ -33,3 +33,4 @@ resources:
   - tsidp.kustomization.yaml
   - headlamp.kustomization.yaml
   - teleport-agent.kustomization.yaml
+  - devagent-debug.kustomization.yaml

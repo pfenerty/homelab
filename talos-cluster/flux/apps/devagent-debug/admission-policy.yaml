@@ -1,0 +1,33 @@
+# Services in the sandbox stay inside the cluster. A LoadBalancer or NodePort
+# Service, external IPs, or a tailscale.com annotation (the Tailscale operator
+# exposes an annotated ClusterIP Service on the tailnet) would publish a pod
+# agents control.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+    name: devagent-debug-services
+spec:
+    failurePolicy: Fail
+    matchConstraints:
+        namespaceSelector:
+            matchLabels:
+                kubernetes.io/metadata.name: devagent-debug
+        resourceRules:
+            - apiGroups: [""]
+              apiVersions: ["v1"]
+              resources: ["services"]
+              operations: ["CREATE", "UPDATE"]
+    validations:
+        - expression: >-
+              object.spec.?type.orValue('ClusterIP') == 'ClusterIP'
+              && object.spec.?externalIPs.orValue([]).size() == 0
+              && !object.metadata.?annotations.orValue({}).exists(k, k.contains('tailscale.com'))
+          message: Services in devagent-debug must be ClusterIP, without externalIPs or tailscale.com annotations
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+    name: devagent-debug-services
+spec:
+    policyName: devagent-debug-services
+    validationActions: ["Deny"]

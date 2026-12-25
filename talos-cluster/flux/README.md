@@ -30,7 +30,7 @@ Arrows point from a dependency to the components that depend on it.
 
 ```
 cilium ─┬─► tekton ─┬─► pipelines-as-code ─┬─► homelab-ci
-        │           │   (also tailscale)   ├─► ocidex-ci ──► teleport-agent (also tekton, pipelines-as-code)
+        │           │   (also tailscale)   ├─► ocidex-ci
         │           │                      ├─► tektonic-ci
         │           │                      └─► apko-cicd-ci ──► apko-cicd-update
         │           └─► tekton-chains
@@ -38,6 +38,7 @@ cilium ─┬─► tekton ─┬─► pipelines-as-code ─┬─► homelab-c
         ├─► hubble
         ├─► metrics-server
         ├─► dev-spaces
+        ├─► devagent-debug
         └─► cloudflare-gateway (also gateway-api)
 
 cnpg ──► ocidex-dev-infra ──► ocidex-dev-main ──► ocidex-dev-operator ──► ocidex-dev-registries
@@ -82,7 +83,8 @@ no dependencies: gateway-api, cnpg, keda, local-path-provisioner, synology-csi, 
 | `tektonic-ci` | `apps/tektonic-ci/` | PAC `Repository` and cache PVCs for the tektonic packages |
 | `apko-cicd-ci` | `apps/apko-cicd/` | PAC `Repository`, ghcr credentials for apko-cicd |
 | `apko-cicd-update` | `ci/update` in the `apko-cicd` GitRepository | Scheduled package-update pipeline sourced from the apko-cicd repo |
-| `teleport-agent` | `apps/teleport-agent/` | Teleport Kubernetes agent: publishes the API to the Teleport cluster on GCP as `homelab` (outbound only), plus the RBAC coding agents get through it: read-only `ci-debug` for CI, and `homelab-operator` (read everything but Secrets, Flux reconcile, rollout restart/scale, delete pods and jobs), held to those changes by the `homelab-operator-limits` admission policy |
+| `teleport-agent` | `apps/teleport-agent/` | Teleport Kubernetes agent: publishes the API to the Teleport cluster on GCP as `homelab` (outbound only), plus the RBAC coding agents get through it: `devagent` for every agent identity (read the whole cluster except Secrets; writes only in `devagent-debug`), and `homelab-operator` on top for the homelab identity (Flux reconcile, rollout restart/scale, delete pods and jobs), held to those changes by the `homelab-operator-limits` admission policy |
+| `devagent-debug` | `apps/devagent-debug/` | The coding agents' sandbox namespace: pods, jobs, deployments, Services (ClusterIP only), exec and port-forward for `teleport:devagent`. Pod Security restricted, no service-account token, a small quota, egress to the cluster and the internet but not the LAN or nodes |
 | `renovate` | `apps/renovate/` | Self-hosted Renovate CronJobs |
 
 The vendored manifests (`tekton/`, `tekton-chains/`, `pipelines-as-code/`) are refreshed with each directory's `update-manifests.sh`. Renovate bumps the version pinned in those scripts.

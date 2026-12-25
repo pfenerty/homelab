@@ -4,11 +4,6 @@ metadata:
   name: teleport-agent
   namespace: flux-system
 spec:
-  # ci-debug binds into the CI namespaces, which these create.
-  dependsOn:
-    - name: tekton
-    - name: pipelines-as-code
-    - name: ocidex-ci
   interval: 10m0s
   path: ./talos-cluster/flux/apps/teleport-agent
   prune: true

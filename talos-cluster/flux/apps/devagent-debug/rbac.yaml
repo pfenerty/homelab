@@ -1,0 +1,52 @@
+# What agents may change in their sandbox. Not the built-in edit role: that
+# would also allow Ingresses, NetworkPolicies, service accounts and their
+# tokens, any of which could reach past the namespace (an Ingress through the
+# Cloudflare or Tailscale controllers publishes a pod). Services are allowed,
+# held to ClusterIP by admission-policy.yaml.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+    name: devagent-debug
+    namespace: devagent-debug
+rules:
+    - apiGroups: [""]
+      resources:
+          - pods
+          - configmaps
+          - secrets
+          - services
+          - persistentvolumeclaims
+      verbs: ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+    # kubectl logs / exec / attach / port-forward / debug (ephemeral containers).
+    - apiGroups: [""]
+      resources: ["pods/log"]
+      verbs: ["get"]
+    - apiGroups: [""]
+      resources: ["pods/exec", "pods/attach", "pods/portforward"]
+      verbs: ["get", "create"]
+    - apiGroups: [""]
+      resources: ["pods/ephemeralcontainers"]
+      verbs: ["get", "patch", "update"]
+    - apiGroups: ["batch"]
+      resources: ["jobs", "cronjobs"]
+      verbs: ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+    - apiGroups: ["apps"]
+      resources: ["deployments", "statefulsets", "replicasets"]
+      verbs: ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+    - apiGroups: ["apps"]
+      resources: ["deployments/scale", "statefulsets/scale"]
+      verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+    name: devagent-debug
+    namespace: devagent-debug
+roleRef:
+    apiGroup: rbac.authorization.k8s.io
+    kind: Role
+    name: devagent-debug
+subjects:
+    - apiGroup: rbac.authorization.k8s.io
+      kind: Group
+      name: teleport:devagent

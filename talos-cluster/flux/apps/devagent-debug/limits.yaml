@@ -1,0 +1,40 @@
+# The nodes are small (three ~2.8 GiB, one ~13 GiB), so the sandbox gets a
+# modest share. Containers that set no resources get the LimitRange defaults,
+# which the quota needs.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+    name: devagent-debug
+    namespace: devagent-debug
+spec:
+    hard:
+        requests.cpu: "2"
+        requests.memory: 4Gi
+        limits.cpu: "4"
+        limits.memory: 8Gi
+        pods: "10"
+        services: "5"
+        persistentvolumeclaims: "3"
+        requests.storage: 20Gi
+        count/jobs.batch: "10"
+        count/cronjobs.batch: "3"
+        count/deployments.apps: "5"
+        count/statefulsets.apps: "3"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+    name: devagent-debug
+    namespace: devagent-debug
+spec:
+    limits:
+        - type: Container
+          defaultRequest:
+              cpu: 50m
+              memory: 64Mi
+          default:
+              cpu: 500m
+              memory: 512Mi
+          max:
+              cpu: "2"
+              memory: 4Gi
