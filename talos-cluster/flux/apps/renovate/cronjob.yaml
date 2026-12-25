@@ -36,11 +36,12 @@ spec:
                               - name: RENOVATE_REPOSITORIES
                                 value: '["pfenerty/ocidex"]'
                               # renovate.json re-synthesizes .tekton/ from .tektonic/, regenerates codegen
-                              # after Go dev tool bumps, and regenerates the docs-site reference after
-                              # chart image bumps, all in postUpgradeTasks; without this allowlist
+                              # after Go dev tool bumps, regenerates the docs-site reference after
+                              # chart image bumps, and re-syncs go.work to go.mod after Go module bumps
+                              # (`go work use`), all in postUpgradeTasks; without this allowlist
                               # Renovate refuses those commands.
                               - name: RENOVATE_ALLOWED_COMMANDS
-                                value: '["^npm ci --ignore-scripts$", "^npm run synth$", "^make generate generate-client generate-operator auth-matrix$", "^make docs-generate$"]'
+                                value: '["^npm ci --ignore-scripts$", "^npm run synth$", "^make generate generate-client generate-operator auth-matrix$", "^make docs-generate$", "^go work use$"]'
                           envFrom:
                               - secretRef:
                                     name: renovate-env
