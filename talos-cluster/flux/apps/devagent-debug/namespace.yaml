@@ -1,0 +1,27 @@
+# devagent-debug: the coding agents' sandbox. Every agent identity
+# (teleport:devagent) can run pods, jobs and deployments here to debug the
+# cluster from inside it: curl a Service, test a query against a database
+# endpoint, try an image. Nothing here holds credentials, and nothing else
+# should be deployed here: agents can read and change everything in it.
+#
+# Pod Security restricted: non-root, no added capabilities, seccomp
+# RuntimeDefault, no host namespaces or hostPath. A pod that would let an agent
+# out onto the node is refused.
+apiVersion: v1
+kind: Namespace
+metadata:
+    name: devagent-debug
+    labels:
+        pod-security.kubernetes.io/enforce: restricted
+        pod-security.kubernetes.io/enforce-version: latest
+        pod-security.kubernetes.io/warn: restricted
+        pod-security.kubernetes.io/warn-version: latest
+---
+# Pods here get no API token by default. Agents can't create service accounts
+# or bind roles, so even a pod that asks for this one's token gets no access.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+    name: default
+    namespace: devagent-debug
+automountServiceAccountToken: false

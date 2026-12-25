@@ -4,7 +4,7 @@
 # from outside. People and coding agents reach the API through Teleport with
 # short-lived certificates; the agent impersonates the groups their Teleport
 # role names (kubernetes_groups), so what they can do is plain RBAC here
-# (ci-debug-rbac.yaml).
+# (devagent-rbac.yaml, homelab-operator-rbac.yaml).
 #
 # Join: Teleport's kubernetes join method, type static_jwks. The chart mounts a
 # projected service account token with the Teleport cluster's name as audience
